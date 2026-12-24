@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  budgets       Budget[]
+  conversations Conversation[]
+  memberships   GroupMember[]
+  groups        TravelGroup[]
+  trips         Trip[]
+}
+
+model Trip {
+  id               String        @id @default(cuid())
+  userId           String
+  title            String
+  startingLocation String?
+  destination      String
+  budget           Float
+  travellers       Int           @default(1)
+  days             Int           @default(1)
+  transport        String?
+  interest         String?
+  itinerary        String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  budgetRecord     Budget?
+  groups           TravelGroup[]
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Budget {
+  id        String    @id @default(cuid())
+  userId    String
+  tripId    String?   @unique
+  name      String    @default("My travel budget")
+  total     Float
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  trip      Trip?     @relation(fields: [tripId], references: [id])
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses  Expense[]
+
+  @@index([userId, createdAt])
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  budgetId  String
+  name      String
+  category  String
+  amount    Float
+  spentAt   DateTime @default(now())
+  createdAt DateTime @default(now())
+  budget    Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@index([budgetId, spentAt])
+}
+
+model TravelGroup {
+  id        String         @id @default(cuid())
+  ownerId   String
+  tripId    String?
+  name      String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  expenses  GroupExpense[]
+  members   GroupMember[]
+  owner     User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  trip      Trip?          @relation(fields: [tripId], references: [id])
+
+  @@index([ownerId, createdAt])
+}
+
+model GroupMember {
+  id        String         @id @default(cuid())
+  groupId   String
+  userId    String?
+  name      String
+  createdAt DateTime       @default(now())
+  payments  GroupExpense[] @relation("ExpensePayer")
+  group     TravelGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user      User?          @relation(fields: [userId], references: [id])
+
+  @@index([groupId])
+}
+
+model GroupExpense {
+  id        String      @id @default(cuid())
+  groupId   String
+  paidById  String
+  name      String
+  amount    Float
+  category  String      @default("Other")
+  spentAt   DateTime    @default(now())
+  createdAt DateTime    @default(now())
+  group     TravelGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  paidBy    GroupMember @relation("ExpensePayer", fields: [paidById], references: [id])
+
+  @@index([groupId, spentAt])
+}
+
+model Conversation {
+  id        String        @id @default(cuid())
+  userId    String
+  title     String        @default("Travel conversation")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
